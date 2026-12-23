@@ -1,0 +1,102 @@
+// Puts the screens together: which tab is open, when to ask for new weather, and where the person is.
+import { $, $$, S, cached, clock, deg, esc, keep, place, save } from './core.js';
+import { alertsFor, load, locate, nameOf } from './api.js';
+import { view } from './view.js';
+import { icon } from './icons.js';
+import { close } from './sheet.js';
+import { banner, details } from './alerts.js';
+import { CASUAL, outfit } from './clothes.js';
+import { COLORS, dye } from './wear.js';
+import { back } from './backdrop.js';
+import { airOf } from './air.js';
+import * as today from './today.js';
+import * as radar from './radar.js';
+import * as places from './places.js';
+
+const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['places', 'Places', 'map-pin']];
+const MIN = 6e4;
+let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = '';
+
+const nav = () => { $('nav').innerHTML = TABS.map(([id, name, pic]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id === tab ? pic + '-fill' : pic, 24)}${name}</a>`).join(''); };
+const bar = () => {
+  const p = place(), old = model && Date.now() - model.got > 40 * MIN;
+  $('#bar').innerHTML = p ? `<button data-go="places"><b>${esc(p.name)}</b>${p.id === 'here' ? icon('navigation-arrow-fill', 14, 'My location') : icon('caret-down', 15)}</button><span class="brief" aria-hidden="true">${brief}</span><span class="note" role="status">${failed && model ? `${failed} From ${clock(model.got, model.tz)}.` : old ? `From ${clock(model.got, model.tz)}` : ''}</span><button data-refresh aria-label="Refresh" class="${busy ? 'busy' : ''}">${icon('arrow-clockwise', 22)}</button>` : '';
+};
+const hint = () => {   // iPhone and iPad only: other browsers offer to install by themselves
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('#hint').innerHTML = ios && S.hint && model && !document.documentElement.classList.contains('app') ? `<p>Keep it as an app: tap ${icon('export', 20, 'Share')} then <b>Add to Home Screen</b>.</p><button data-hint aria-label="Close">${icon('x', 20)}</button>` : '';
+};
+const alerts = v => $$('.alerts').forEach(box => { box.innerHTML = v ? banner(v) : ''; });
+const draw = () => {
+  const p = place(), v = p && model ? view(model, p) : null; brief = v ? `${deg(v.cur.t)} ${esc(v.head)}` : ''; bar(); hint();
+  if (!p) return welcome();
+  if (!v) { $('#today').innerHTML = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; alerts(null); return; }
+  today.render(v, draw); alerts(v); back.measure(); if (tab === 'radar') radar.open(v); else radar.pause();
+};
+const welcome = () => {
+  document.documentElement.classList.add('first'); back.set(airOf({ kind: 'partly', elev: 34, cloud: 46, wind: 9, dir: 260 }), 0);
+  $('#today').innerHTML = `<div class="empty first"><div class="hello" aria-hidden="true">${[[1, false], [5, true], [6, false]].map(([n, wet]) => outfit(CASUAL[n], 158, wet)).join('')}</div><h1>The weather, and what to wear in it</h1><p><button class="main" data-locate>${icon('navigation-arrow-fill', 20)}Use my location</button></p><p id="where" class="note" role="status"></p>${places.field()}</div>`;
+};
+
+// NEW WEATHER. The saved one is on screen at once, the new one takes its place.
+const refresh = async (force = false) => {
+  const p = place(); if (!p || (busy && !force) || (!force && model && Date.now() - model.got < 10 * MIN)) return;
+  const mine = ++turn; busy = true; failed = ''; bar();
+  try { const m = await load(p); if (mine !== turn) return; model = m; keep(p.id, m); failed = ''; }
+  catch (e) { if (mine !== turn) return; failed = navigator.onLine === false ? 'Offline.' : /limit/i.test(e.message) ? 'The weather service is busy.' : 'No answer from the weather service.'; console.warn('weather', e); }
+  finally { if (mine === turn) { busy = false; draw(); } }
+};
+// Alerts are looked up far more often than the forecast.
+const watch = async () => {
+  const p = place(); if (!p || !model || busy || document.hidden || Date.now() - (model.alertsAt || 0) < 2 * MIN) return;
+  try { model.alerts = await alertsFor(p); model.alertsAt = Date.now(); } catch { if (Date.now() - (model.alertsAt || 0) > 10 * MIN) model.alerts = null; }
+  keep(p.id, model); const v = view(model, p); if (v) { alerts(v); back.measure(); }
+};
+const pick = id => { S.sel = id; save(); document.documentElement.classList.remove('first'); model = cached(id); failed = ''; go('today'); draw(); refresh(true); };
+
+const find = async (asked = true) => {
+  const say = text => { const box = $('#where'); if (box) box.textContent = text; };
+  if (asked) say('Finding you');
+  try {
+    const at = await locate(), old = S.here, near = old && Math.abs(old.lat - at.lat) < 0.02 && Math.abs(old.lon - at.lon) < 0.02;
+    const name = near ? old : await nameOf(at).catch(() => ({ name: 'My location', region: '', cc: '' }));
+    S.here = { id: 'here', name: name.name, region: name.region, cc: name.cc, lat: at.lat, lon: at.lon, at: Date.now() };
+    if (asked) pick('here'); else { save(); if (!near && place().id === 'here') { model = null; refresh(true); } }
+  } catch (e) { if (asked) say(e.code === 1 ? 'Location is off for this page. Allow it in Settings, or search for a city.' : 'Could not find you. Search for a city instead.'); }
+};
+// Moves with the person, but never asks for the location by itself: only where it is allowed already.
+const follow = async () => { if (!S.here || Date.now() - S.here.at < 15 * MIN) return; const state = await navigator.permissions?.query({ name: 'geolocation' }).then(x => x.state).catch(() => ''); if (state === 'granted') find(false); };
+
+const go = id => { if (location.hash.slice(1) !== id) location.hash = id; else route(); };
+const route = () => {
+  tab = TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'today'; nav(); document.documentElement.dataset.tab = tab;
+  for (const [id] of TABS) $('#' + id).hidden = id !== tab;
+  scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
+};
+
+addEventListener('hashchange', route);
+addEventListener('click', e => {
+  if (e.target.closest('#today') && !e.target.closest('[data-add]') && model) today.clicks(e);
+  const b = e.target.closest('button, a'); if (!b) { if (e.target.id === 'sheet') close(); return; } const d = b.dataset;
+  if ('close' in d) close();
+  if (d.go) go(d.go);
+  if ('refresh' in d) { refresh(true); places.refresh(); }
+  if ('retry' in d) { $('#radar').innerHTML = ''; draw(); }
+  if ('locate' in d) find();
+  if ('hint' in d) { S.hint = false; save(); hint(); }
+  if (d.alert) details(model.alerts.filter(a => a.until > Date.now()), model.tz);
+  if (b.closest('#places') || d.add) places.clicks(e, { pick, redraw: draw });
+});
+addEventListener('keydown', e => { if (model) today.keys(e); });
+addEventListener('scroll', () => document.documentElement.classList.toggle('down', scrollY > 170), { passive: true });
+addEventListener('input', e => { if (e.target.id === 'city') places.typed(); });
+addEventListener('change', e => { if (e.target.closest('#places')) places.changes(e, draw); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { follow(); refresh(); watch(); if (model && Date.now() - model.got < 10 * MIN) draw(); } else radar.pause(); });
+addEventListener('online', () => refresh(true));
+setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
+let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
+
+dye(COLORS); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+export { $$ };
