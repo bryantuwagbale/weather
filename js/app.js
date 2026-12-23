@@ -11,9 +11,10 @@ import { back } from './backdrop.js';
 import { airOf } from './air.js';
 import * as today from './today.js';
 import * as radar from './radar.js';
+import * as year from './year.js';
 import * as places from './places.js';
 
-const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['places', 'Places', 'map-pin']];
+const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['year', 'Year', 'calendar-dots'], ['places', 'Places', 'map-pin']];
 const MIN = 6e4;
 let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = '';
 
@@ -31,7 +32,7 @@ const draw = () => {
   const p = place(), v = p && model ? view(model, p) : null; brief = v ? `${deg(v.cur.t)} ${esc(v.head)}` : ''; bar(); hint();
   if (!p) return welcome();
   if (!v) { $('#today').innerHTML = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; alerts(null); return; }
-  today.render(v, draw); alerts(v); back.measure(); if (tab === 'radar') radar.open(v); else radar.pause();
+  today.render(v, draw, year.set(v, today.usual)); alerts(v); if (tab === 'year') year.show(); back.measure(); if (tab === 'radar') radar.open(v); else radar.pause();
 };
 const welcome = () => {
   document.documentElement.classList.add('first'); back.set(airOf({ kind: 'partly', elev: 34, cloud: 46, wind: 9, dir: 260 }), 0);
@@ -73,7 +74,7 @@ const go = id => { if (wanted() !== id) location.hash = '/' + id; else route(); 
 const route = () => {
   tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab;
   for (const [id] of TABS) $('#' + id).hidden = id !== tab;
-  scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
+  scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'year') year.show(); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
 };
 
 addEventListener('hashchange', route);
@@ -87,9 +88,10 @@ addEventListener('click', e => {
   if ('locate' in d) find();
   if ('hint' in d) { S.hint = false; save(); hint(); }
   if (d.alert) details(model.alerts.filter(a => a.until > Date.now()), model.tz);
+  if (b.closest('#year')) year.clicks(e);
   if (b.closest('#places') || d.add) places.clicks(e, { pick, redraw: draw });
 });
-addEventListener('keydown', e => { if (model) today.keys(e); });
+addEventListener('keydown', e => { if (model) { today.keys(e); year.keys(e); } });
 addEventListener('scroll', () => document.documentElement.classList.toggle('down', scrollY > 170), { passive: true });
 addEventListener('input', e => { if (e.target.id === 'city') places.typed(); });
 addEventListener('change', e => { if (e.target.closest('#places')) places.changes(e, draw); });
@@ -98,7 +100,7 @@ addEventListener('online', () => refresh(true));
 setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
 let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
 
-dye(COLORS); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+dye(COLORS); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
 busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 export { $$ };

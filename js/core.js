@@ -27,7 +27,7 @@ export const S = { ...FIRST, ...read(KEY, {}) };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode, or full: the app works without it */ } };
 export const cached = id => read(`${KEY}.fc.${id}`, null);
 export const keep = (id, model) => { try { localStorage.setItem(`${KEY}.fc.${id}`, JSON.stringify(model)); } catch { /* see save() */ } };
-export const drop = id => { try { localStorage.removeItem(`${KEY}.fc.${id}`); } catch { /* see save() */ } };
+export const drop = id => { try { for (const x of ['', 'past.']) localStorage.removeItem(`${KEY}.fc.${x}${id}`); } catch { /* see save() */ } };
 export const place = () => (S.sel === 'here' ? S.here : S.places.find(p => p.id === S.sel)) ?? S.here ?? S.places[0] ?? null;
 
 // TIMES, always by the clock of the place on screen.

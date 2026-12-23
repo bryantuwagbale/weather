@@ -8,8 +8,9 @@ On an iPhone: Share, then **Add to Home Screen**.
 
 ## What's in it
 
-- **Today**: alerts, how warm it is and feels, what comes next, the outfits for the next 24 hours, rain for the next 3 hours, 36 hours of temperature, rain, wind, UV and humidity, 10 days, and dials for air quality, wind, sun, moon, pressure and more.
+- **Today**: alerts, how warm it is, what comes next, the outfits for the next 24 hours, rain for the next 3 hours, 36 hours and 10 days of temperature, rain and wind. Then *Good to know*: answers in plain words ("Sunscreen: not needed today"), with the number behind each one tap away.
 - **Radar**: the last hour, the next 6 hours, and the areas under a warning.
+- **Year**: every day of this year and the last on a ring. Run a finger around it. Then the extremes, and how many days called for shorts or a coat.
 - **Places**: saved cities, units, and work clothes by weekday.
 
 It opens with no connection and shows the last forecast. Alerts show only while the app is open, so leave the phone's emergency alerts on.
@@ -22,6 +23,7 @@ No keys, no accounts, no tracking. Places and settings stay in the browser.
 | --- | --- |
 | Forecast, air quality, city search | [Open-Meteo](https://open-meteo.com/), CC BY 4.0 |
 | Alerts, and the forecast when Open-Meteo does not answer (US) | [National Weather Service](https://www.weather.gov/documentation/services-web-api) |
+| Past years | [NOAA's Regional Climate Centers](https://www.rcc-acis.org/) (measured, US), Open-Meteo's archive of ERA5 by Copernicus elsewhere |
 | Radar and the HRRR model | [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/ogc/), [RainViewer](https://www.rainviewer.com/api.html) outside the lower 48 states |
 | Map | [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles, data from OpenStreetMap |
 | Name of your city | [BigDataCloud](https://www.bigdatacloud.com/) |
@@ -36,7 +38,7 @@ Before each push, so that phones pick up the change:
 
     node tools/stamp.mjs
 
-`js/api.js` gets the weather and turns it into one shape. `js/view.js` finds what matters in it. `js/clothes.js` holds the rules for what to wear. `js/scene.js` draws the sky (WebGL 2), and `js/air.js` tells it what the sky of an hour looks like. `js/today.js`, `radar.js` and `places.js` are the 3 screens.
+`js/api.js` gets the weather and turns it into one shape. `js/view.js` finds what matters in it. `js/clothes.js` holds the rules for what to wear. `js/scene.js` draws the sky (WebGL 2), and `js/air.js` tells it what the sky of an hour looks like. `js/today.js`, `radar.js`, `year.js` and `places.js` are the 4 screens. `js/forecast.js` draws the hours and the 10 days, `js/know.js` turns readings into plain words, and `js/past.js` gets the years.
 
 `js/wear.js` draws the clothes as simple shapes. Their colors are in `COLORS`. The pictures in `sky/` are worked out ahead of time: `tools/sky/cloud.c` marches light through clouds.
 
