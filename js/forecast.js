@@ -20,7 +20,7 @@ const arrow = (dir, size = 30) => `<svg viewBox="-15 -15 30 30" width="${size}" 
 const LENS = {
   Temp: { hour: h => h.t, say: h => deg(h.t), color: h => warm(h.t), top: h => glyph(h.sky, h.day, 30), under: h => (h.pop >= 10 ? h.pop + '%' : ''), day: d => ({ a: d.lo, b: d.hi, left: deg(d.lo), right: deg(d.hi), c: [warm(d.lo), warm(d.hi)], mid: d.pop >= 10 ? d.pop + '%' : '', dot: 't' }) },
   'Feels like': { hour: h => h.feels, say: h => deg(h.feels), color: h => warm(h.feels), top: h => glyph(h.sky, h.day, 30), day: d => ({ a: d.cold, b: d.hot, left: deg(d.cold), right: deg(d.hot), c: [warm(d.cold), warm(d.hot)], mid: '', dot: 'feels' }) },
-  Rain: { hour: h => h.pop, say: h => h.pop + '%', color: () => '#8fd0ff', from: 0, to: 100, top: h => howWet(h), day: d => ({ a: 0, b: d.pop < 10 ? 0 : d.pop, left: d.pop < 10 ? '' : d.pop + '%', right: d.pop < 10 ? 'dry' : d.wettest, c: ['#6db9f5', '#a9deff'], mid: '' }) },
+  Rain: { hour: h => h.pop, say: h => h.pop + '%', color: () => '#8fd0ff', from: 0, to: 100, top: h => howWet(h), day: d => ({ a: 0, b: d.pop < 10 ? 0 : d.pop, left: d.pop < 10 ? '' : d.pop + '%', right: d.pop < 20 ? 'dry' : d.wettest || 'light', c: ['#6db9f5', '#a9deff'], mid: '' }) },
   Wind: { hour: h => h.wind, say: h => wind(h.wind), color: h => gale(h.wind), from: 0, least: 20, top: h => arrow(h.dir), day: d => ({ a: 0, b: d.wind, left: '', right: `${wind(d.wind)} <small>${windUnit()}</small>`, c: ['#e8f1fa', gale(d.wind)], mid: '', pic: arrow(d.dir, 28) }) },
 };
 let v, lens = 'Temp', line = null;

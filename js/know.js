@@ -59,7 +59,7 @@ export const answers = (v, past) => {
   if (v.m.air) { const [, says, means] = AIR.find(([above]) => v.m.air.aqi > above); out.push(['leaf', 'Air', says, `Pollution is at ${v.m.air.aqi}. Under 50 is clean, over 100 bothers sensitive lungs. ${means}`, v.m.air.aqi > 100]); }
   const t = v.today, next = v.days[1]; if (t.rise && t.set && next?.rise) { const after = v.now > t.set, day = after ? next : t, grow = next.set - next.rise - (t.set - t.rise); out.push(['sun-horizon', 'Daylight', v.now < t.rise || after ? `From ${clock(day.rise, v.tz)}` : `Until ${clock(t.set, v.tz)}`, `${span(day.set - day.rise)} of it ${after ? 'tomorrow' : 'today'}. The days are getting ${grow > 0 ? 'longer' : 'shorter'}.`]); }
   out.push(usual(v, past));
-  const m = moon(v.now), full = (m.full - v.now) / DAY, name = full < 0.6 || full > 28.9 ? 'Full tonight' : full < 3 ? 'Almost full' : m.lit < 0.03 ? 'None tonight' : `${Math.round(m.lit * 100)}% lit`;
+  const m = moon(v.now), full = (m.full - v.now) / DAY, name = full < 0.6 || full > 28.9 || dateText(m.full, v.tz) === dateText(v.now, v.tz) ? 'Full tonight' : full < 3 ? 'Almost full' : m.lit < 0.03 ? 'None tonight' : `${Math.round(m.lit * 100)}% lit`;
   out.push(['moon', 'Moon', name, `Next full moon: ${weekday(m.full, v.tz)}, ${dateText(m.full, v.tz)}.`]);
   return out.filter(Boolean);
 };
