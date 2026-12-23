@@ -1,6 +1,6 @@
 // RADAR: the last hour as it was, and the next 6 hours as the HRRR model of NOAA sees them. Outside the lower 48 states: the last 2 hours by RainViewer.
 import { $, HOUR, clock, local, weekday } from './core.js';
-import { lower48, toAlert, warningShapes } from './api.js';
+import { get, lower48, toAlert, warningShapes } from './api.js';
 import { details } from './alerts.js';
 import { icon } from './icons.js';
 
@@ -10,11 +10,13 @@ const SHAPES = ['match', ['get', 'event'], 'Tornado Warning', '#ff3b4e', 'Severe
 let v, map, pin, frames = [], cur = 0, timer = 0, made = 0, first, shapes = [], shapesAt = 0, where = '';
 
 const stamp = t => new Date(t).toISOString().replace(/[-:T]/g, '').slice(0, 12), down = (t, step) => Math.floor(t / step) * step;
-const usFrames = now => {
+// The newest run of the model that is all there. Runs are hourly and come 2 to 4 hours late, so the server is asked. With no answer, a guess.
+const newestRun = now => get(`${IEM}/data/gis/images/4326/hrrr/refd_1080.json`, 6000).then(d => Date.parse(d.model_init_utc)).catch(() => NaN).then(t => (now - t < 10 * HOUR ? t : down(now - 3 * HOUR, HOUR)));
+const usFrames = async now => {
   const last = down(now - 4 * MIN, 5 * MIN), list = [];
   for (let k = 6; k > 0; k--) list.push({ at: last - k * 10 * MIN, url: `${IEM}/c/tile.py/1.0.0/ridge::USCOMP-N0Q-${stamp(last - k * 10 * MIN)}/{z}/{x}/{y}.png` });
   list.push({ at: last, now: true, url: `${IEM}/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png?${last / MIN}` });
-  const run = down(now - 2 * HOUR, HOUR), half = down(now, 30 * MIN) + 30 * MIN;   // a model run is there about 1 h 50 min after its hour
+  const run = await newestRun(now), half = down(now, 30 * MIN) + 30 * MIN;
   for (const t of [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5].map(h => half + h * HOUR)) list.push({ at: t, ahead: true, url: `${IEM}/cache/tile.py/1.0.0/hrrr::REFD-F${String((t - run) / MIN).padStart(4, '0')}-${stamp(run)}/{z}/{x}/{y}.png` });
   return { list, zoom: 8, credit: `Radar: NWS, by <a href="${IEM}/">Iowa State</a>. Ahead: NOAA HRRR.` };
 };
@@ -32,7 +34,9 @@ const make = async () => {
   map = new maplibregl.Map({ container: 'map', style, center: [v.p.lon, v.p.lat], zoom: 6.4, minZoom: 3, maxZoom: 11, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false });
   map.touchZoomRotate.disableRotation();
   await new Promise(done => { map.once('load', done); setTimeout(done, 6000); });
-  first = map.getStyle().layers.find(l => l.type === 'symbol')?.id;   // the rain goes under the names of the places
+  // The rain goes over the roads and under the names of the places, which are made light enough to read on it.
+  const layers = map.getStyle().layers, names = layers.slice(layers.findLastIndex(l => l.type !== 'symbol') + 1); first = names[0]?.id;
+  for (const { id } of names) { map.setPaintProperty(id, 'text-color', '#dbe3ee'); map.setPaintProperty(id, 'text-halo-color', '#0b0f16d9'); map.setPaintProperty(id, 'text-halo-width', 1.4); }
   map.addSource('warnings', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'warn', type: 'fill', source: 'warnings', paint: { 'fill-color': SHAPES, 'fill-opacity': 0.12 } }, first);
   map.addLayer({ id: 'warn-line', type: 'line', source: 'warnings', paint: { 'line-color': SHAPES, 'line-width': 2.4 } }, first);
@@ -60,7 +64,7 @@ const play = () => {
 };
 
 const fill = async () => {
-  const { list, zoom, credit } = lower48(v.p) ? usFrames(Date.now()) : await worldFrames();
+  const { list, zoom, credit } = await (lower48(v.p) ? usFrames(Date.now()) : worldFrames());
   frames.forEach((f, i) => { map.removeLayer('f' + i); map.removeSource('f' + i); });
   frames = list; made = Date.now(); cur = Math.max(0, list.findIndex(f => f.now));
   list.forEach((f, i) => { map.addSource('f' + i, { type: 'raster', tiles: [f.url], tileSize: 256, maxzoom: zoom }); map.addLayer({ id: 'f' + i, type: 'raster', source: 'f' + i, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0 } } }, 'warn'); });

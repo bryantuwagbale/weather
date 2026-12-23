@@ -3,9 +3,9 @@
 //   National Weather Service   alerts, and the forecast when Open-Meteo is down (US)
 //   BigDataCloud           the name of the city for a location
 import { COMPASS, DAY, HOUR, local } from './core.js';
-import { codeOf, sunTimes } from './sky.js';
+import { codeOf, skyOf, sunTimes } from './sky.js';
 
-const get = async (url, ms = 12000) => {
+export const get = async (url, ms = 12000) => {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
   try {
     const reply = await fetch(url, { signal: stop.signal }), data = await reply.json().catch(() => null);
@@ -25,10 +25,10 @@ const CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day
 const openMeteo = async p => {
   const d = await get('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({ ...at2(p), current: CURRENT, minutely_15: 'precipitation', forecast_minutely_15: 14, hourly: HOURLY, daily: DAILY, past_days: 1, forecast_days: 10, timezone: 'auto', timeformat: 'unixtime', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' }));
   const tz = d.timezone, H = d.hourly, D = d.daily, C = d.current;
-  // Open-Meteo stamps sums, chances, gusts and UV with the END of their hour, so those come from the next one.
+  // Open-Meteo stamps sums, chances, gusts and UV with the END of their hour, so those come from the next one. So does the code of an hour in which something falls: it is made from that sum.
   const hours = H.time.map((s, i) => {
-    const at = s * 1000, after = name => H[name]?.[i + 1] ?? null;
-    return { at, ...local(at, tz), t: H.temperature_2m[i], feels: H.apparent_temperature[i], rh: H.relative_humidity_2m[i], dew: H.dew_point_2m[i], code: H.weather_code[i], cloud: H.cloud_cover[i], press: H.pressure_msl[i], wind: H.wind_speed_10m[i], dir: H.wind_direction_10m[i], day: H.is_day[i],
+    const at = s * 1000, after = name => H[name]?.[i + 1] ?? null, code = H.weather_code[i], next = after('weather_code') ?? code;
+    return { at, ...local(at, tz), t: H.temperature_2m[i], feels: H.apparent_temperature[i], rh: H.relative_humidity_2m[i], dew: H.dew_point_2m[i], code: skyOf(code).falls || skyOf(next).falls ? next : code, cloud: H.cloud_cover[i], press: H.pressure_msl[i], wind: H.wind_speed_10m[i], dir: H.wind_direction_10m[i], day: H.is_day[i],
       vis: H.visibility?.[i] == null ? null : tidy(H.visibility[i] / 1000), pop: after('precipitation_probability'), rain: after('precipitation'), snow: after('snowfall'), gust: after('wind_gusts_10m'), uv: after('uv_index') };
   }).filter(h => h.t != null);
   const days = D.time.map((s, i) => ({ at: s * 1000, ...local(s * 1000 + 12 * HOUR, tz), code: D.weather_code[i], hi: D.temperature_2m_max[i], lo: D.temperature_2m_min[i], rise: D.sunrise[i] * 1000, set: D.sunset[i] * 1000, uv: D.uv_index_max[i], rain: D.precipitation_sum[i], snow: D.snowfall_sum[i], pop: D.precipitation_probability_max[i], wind: D.wind_speed_10m_max[i], gust: D.wind_gusts_10m_max[i], dir: D.wind_direction_10m_dominant[i] })).filter(x => x.hi != null);

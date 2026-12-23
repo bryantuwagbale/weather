@@ -17,7 +17,7 @@ const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['
 const MIN = 6e4;
 let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = '';
 
-const nav = () => { $('nav').innerHTML = TABS.map(([id, name, pic]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id === tab ? pic + '-fill' : pic, 24)}${name}</a>`).join(''); };
+const nav = () => { $('nav').innerHTML = TABS.map(([id, name, pic]) => `<a href="#/${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id === tab ? pic + '-fill' : pic, 24)}${name}</a>`).join(''); };
 const bar = () => {
   const p = place(), old = model && Date.now() - model.got > 40 * MIN;
   $('#bar').innerHTML = p ? `<button data-go="places"><b>${esc(p.name)}</b>${p.id === 'here' ? icon('navigation-arrow-fill', 14, 'My location') : icon('caret-down', 15)}</button><span class="brief" aria-hidden="true">${brief}</span><span class="note" role="status">${failed && model ? `${failed} From ${clock(model.got, model.tz)}.` : old ? `From ${clock(model.got, model.tz)}` : ''}</span><button data-refresh aria-label="Refresh" class="${busy ? 'busy' : ''}">${icon('arrow-clockwise', 22)}</button>` : '';
@@ -67,9 +67,11 @@ const find = async (asked = true) => {
 // Moves with the person, but never asks for the location by itself: only where it is allowed already.
 const follow = async () => { if (!S.here || Date.now() - S.here.at < 15 * MIN) return; const state = await navigator.permissions?.query({ name: 'geolocation' }).then(x => x.state).catch(() => ''); if (state === 'granted') find(false); };
 
-const go = id => { if (location.hash.slice(1) !== id) location.hash = id; else route(); };
+// The screens are #/today and so on, not #today: the browser would scroll to the part of the page by that name.
+const wanted = () => location.hash.replace(/^#\/?/, '');
+const go = id => { if (wanted() !== id) location.hash = '/' + id; else route(); };
 const route = () => {
-  tab = TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'today'; nav(); document.documentElement.dataset.tab = tab;
+  tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab;
   for (const [id] of TABS) $('#' + id).hidden = id !== tab;
   scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
 };
