@@ -31,7 +31,7 @@ const alerts = v => $$('.alerts').forEach(box => { box.innerHTML = v ? banner(v)
 const draw = () => {
   const p = place(), v = p && model ? view(model, p) : null; brief = v ? `${deg(v.cur.t)} ${esc(v.head)}` : ''; bar(); hint();
   if (!p) return welcome();
-  if (!v) { $('#today').innerHTML = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; alerts(null); return; }
+  if (!v) { $('#today').innerHTML = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; alerts(null); if (tab === 'year') year.show(busy); return; }
   today.render(v, draw, year.set(v, today.usual)); alerts(v); if (tab === 'year') year.show(); back.measure(); if (tab === 'radar') radar.open(v); else radar.pause();
 };
 const welcome = () => {
@@ -43,13 +43,13 @@ const welcome = () => {
 const refresh = async (force = false) => {
   const p = place(); if (!p || (busy && !force) || (!force && model && Date.now() - model.got < 10 * MIN)) return;
   const mine = ++turn; busy = true; failed = ''; bar();
-  try { const m = await load(p); if (mine !== turn) return; model = m; keep(p.id, m); failed = ''; }
+  try { const m = await load(p, quick => { if (mine === turn && !model) { model = quick; draw(); } }); if (mine !== turn) return; model = m; keep(p.id, m); failed = ''; }
   catch (e) { if (mine !== turn) return; failed = navigator.onLine === false ? 'Offline.' : /limit/i.test(e.message) ? 'The weather service is busy.' : 'No answer from the weather service.'; console.warn('weather', e); }
   finally { if (mine === turn) { busy = false; draw(); } }
 };
-// Alerts are looked up far more often than the forecast.
+// Alerts are looked up far more often than the forecast, and do not wait for it.
 const watch = async () => {
-  const p = place(); if (!p || !model || busy || document.hidden || Date.now() - (model.alertsAt || 0) < 2 * MIN) return;
+  const p = place(); if (!p || !model || document.hidden || Date.now() - (model.alertsAt || 0) < 2 * MIN) return;
   try { model.alerts = await alertsFor(p); model.alertsAt = Date.now(); } catch { if (Date.now() - (model.alertsAt || 0) > 10 * MIN) model.alerts = null; }
   keep(p.id, model); const v = view(model, p); if (v) { alerts(v); back.measure(); }
 };
@@ -74,7 +74,7 @@ const go = id => { if (wanted() !== id) location.hash = '/' + id; else route(); 
 const route = () => {
   tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab;
   for (const [id] of TABS) $('#' + id).hidden = id !== tab;
-  scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'year') year.show(); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
+  scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'year') year.show(busy); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
 };
 
 addEventListener('hashchange', route);

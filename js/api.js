@@ -23,7 +23,7 @@ const DAILY = 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset
 const CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
 
 const openMeteo = async p => {
-  const d = await get('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({ ...at2(p), current: CURRENT, minutely_15: 'precipitation', forecast_minutely_15: 14, hourly: HOURLY, daily: DAILY, past_days: 1, forecast_days: 10, timezone: 'auto', timeformat: 'unixtime', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' }));
+  const d = await get('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({ ...at2(p), current: CURRENT, minutely_15: 'precipitation', forecast_minutely_15: 14, hourly: HOURLY, daily: DAILY, past_days: 1, forecast_days: 10, timezone: 'auto', timeformat: 'unixtime', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' }), 25000);
   const tz = d.timezone, H = d.hourly, D = d.daily, C = d.current;
   // Open-Meteo stamps sums, chances, gusts and UV with the END of their hour, so those come from the next one. So does the code of an hour in which something falls: it is made from that sum.
   const hours = H.time.map((s, i) => {
@@ -56,7 +56,7 @@ const weatherService = async p => {
     return { at: noon - 12 * HOUR, key, wd: all[0].wd, h: 12, code: use.reduce((a, b) => ((b.pop ?? 0) > (a.pop ?? 0) ? b : a)).code, hi: Math.max(...all.map(h => h.t)), lo: Math.min(...all.map(h => h.t)), rise: sun.rise, set: sun.set, uv: null, rain: null, snow: null, pop: Math.max(...all.map(h => h.pop)), wind: Math.max(...all.map(h => h.wind)), gust: null, dir: use[0].dir };
   });
   const h = hours[0];
-  return { src: 'National Weather Service', tz, now: { ...h, at: Date.now(), rain: 0 }, hours, days, soon: [] };
+  return { src: 'National Weather Service', tz, now: { ...h, code: h.pop < 50 && skyOf(h.code).falls ? 3 : h.code, at: Date.now(), rain: 0 }, hours, days, soon: [] };   // it has no "now": a small chance of rain is not rain
 };
 
 const AIR = { us_aqi_pm2_5: 'fine particles', us_aqi_pm10: 'dust and coarse particles', us_aqi_ozone: 'ozone', us_aqi_nitrogen_dioxide: 'nitrogen dioxide', us_aqi_sulphur_dioxide: 'sulfur dioxide', us_aqi_carbon_monoxide: 'carbon monoxide' };
@@ -85,11 +85,12 @@ export const warningShapes = async () => {
   return d.features.filter(f => f.geometry && toAlert(f).live);
 };
 
-export const load = async p => {
-  const forecast = openMeteo(p).catch(async e => { if (!inUS(p)) throw e; return weatherService(p); });
-  const [fc, aq, al] = await Promise.allSettled([forecast, air(p), alertsFor(p)]);
-  if (fc.status === 'rejected') throw fc.reason;
-  return { ...fc.value, got: Date.now(), air: aq.value ?? null, alerts: al.status === 'fulfilled' ? al.value : null, alertsAt: al.status === 'fulfilled' ? Date.now() : 0 };   // alerts null: could not be checked
+// Open-Meteo is free, and slow at times. In the US the weather service fills in: early() gets its forecast after 4 seconds, and it is the answer if none comes.
+export const load = async (p, early = () => {}) => {
+  const particles = air(p).catch(() => null), alerts = alertsFor(p).then(list => [list, Date.now()], () => [null, 0]);   // null: could not be checked
+  const whole = async (m, waits) => { const [list, at] = await alerts; return { ...m, got: Date.now(), air: waits ? await particles : null, alerts: list, alertsAt: at }; };
+  let spare = null, done = false; const ask = () => (spare ??= weatherService(p)), timer = inUS(p) && setTimeout(() => ask().then(m => whole(m, false)).then(m => { if (!done) early(m); }, () => {}), 4000);
+  try { return await whole(await openMeteo(p), true); } catch (e) { if (!inUS(p)) throw e; return await whole(await ask(), true); } finally { done = true; clearTimeout(timer); }
 };
 
 // PLACES

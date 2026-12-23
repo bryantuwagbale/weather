@@ -54,9 +54,8 @@ const closet = list => {
   return `<section class="card wore"><h2>What the year made you wear</h2><ul>${rows.map(({ look, n }) => `<li>${outfit(look, 54)}<span><b>${look.name}</b><i style="width:${((n / most) * 100).toFixed(1)}%"></i></span><strong>${n} <small>${n === 1 ? 'day' : 'days'}</small></strong></li>`).join('')}</ul></section>`;
 };
 
-export const show = () => {
-  const box = $('#year'); if (!v) { box.innerHTML = '<div class="empty"><h1>No weather yet</h1><p>Open Today first.</p></div>'; return; }
-  if (!A) { box.innerHTML = `<div class="empty">${failed ? '<h1>The year is not in yet</h1><p>The climate service did not answer.</p><p><button class="main" data-past>Try again</button></p>' : '<p class="wait">Getting the year</p>'}</div>`; return; }
+export const show = (waits = true) => {
+  const box = $('#year'); if (!A) { box.innerHTML = `<div class="empty">${failed || (!v && !waits) ? `<h1>The year is not in yet</h1><p>The ${v ? 'climate' : 'weather'} service did not answer.</p><p><button class="main" ${v ? 'data-past' : 'data-refresh'}>Try again</button></p>` : '<p class="wait">Getting the year</p>'}</div>`; return; }
   const full = y => A.years[y].hi.filter(x => x != null).length, years = Object.keys(A.years).map(Number).filter(full).sort((a, b) => b - a); if (!years.includes(year)) { year = years.find(y => full(y) >= 60) ?? years[0]; at = -1; }
   days = daysOf(year); const real = days.filter(d => d && !d.soft); if (at < 0) at = year === +v.today.key.slice(0, 4) && days[spot(v.today.key)] ? spot(v.today.key) : real.at(-1).i;
   box.innerHTML = `<header><h1>${year} in ${esc(v.p.name)}</h1><div class="chips">${years.map(y => `<button data-year="${y}" aria-pressed="${y === year}">${y}</button>`).join('')}</div></header>
