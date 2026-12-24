@@ -21,7 +21,9 @@ let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = ''
 const nav = () => { $('nav').innerHTML = TABS.map(([id, name, pic]) => `<a href="#/${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id === tab ? pic + '-fill' : pic, 24)}${name}</a>`).join(''); };
 const bar = () => {
   const p = place(), old = model && Date.now() - model.got > 40 * MIN;
-  $('#bar').innerHTML = p ? `<button data-go="places"><b>${esc(p.name)}</b>${p.id === 'here' ? icon('navigation-arrow-fill', 14, 'My location') : icon('caret-down', 15)}</button><span class="brief" aria-hidden="true">${brief}</span><span class="note" role="status">${failed && model ? `${failed} From ${clock(model.got, model.tz)}.` : old ? `From ${clock(model.got, model.tz)}` : ''}</span><button data-refresh aria-label="Refresh" class="${busy ? 'busy' : ''}">${icon('arrow-clockwise', 22)}</button>` : '';
+  $('#bar').innerHTML = p ? `<button data-go="places"><b>${esc(p.name)}</b>${p.id === 'here' ? icon('navigation-arrow-fill', 14, 'My location') : icon('caret-down', 15)}</button><span class="brief" aria-hidden="true">${brief}</span><span class="note ${failed ? 'long' : ''}" role="status">${failed && model ? `${failed} From ${clock(model.got, model.tz)}.` : old ? `From ${clock(model.got, model.tz)}` : ''}</span><button data-refresh aria-label="Refresh" class="${busy ? 'busy' : ''}">${icon('arrow-clockwise', 22)}</button>` : '';
+  // Next to a long name there may be room for the temperature only, or for nothing.
+  const b = $('#bar .brief'), fits = () => b.scrollWidth <= b.clientWidth; if (b && !fits()) { b.textContent = b.textContent.split(' ')[0]; if (!fits()) b.textContent = ''; }
 };
 const hint = () => {   // iPhone and iPad only: other browsers offer to install by themselves
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -31,7 +33,7 @@ const alerts = v => $$('.alerts').forEach(box => { box.innerHTML = v ? banner(v)
 const draw = () => {
   const p = place(), v = p && model ? view(model, p) : null; brief = v ? `${deg(v.cur.t)} ${esc(v.head)}` : ''; bar(); hint();
   if (!p) return welcome();
-  if (!v) { $('#today').innerHTML = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; alerts(null); if (tab === 'year') year.show(busy); return; }
+  if (!v) { const none = `<div class="empty">${busy ? '<p class="wait">Getting the weather</p>' : `<h1>No weather yet</h1><p>${esc(failed) || 'The saved forecast is too old.'}</p><p><button class="main" data-refresh>Try again</button></p>`}</div>`; $('#today').innerHTML = none; if (!$('#map')) $('#radar').innerHTML = none; alerts(null); if (tab === 'year') year.show(busy); return; }
   today.render(v, draw, year.set(v, today.usual)); alerts(v); if (tab === 'year') year.show(); back.measure(); if (tab === 'radar') radar.open(v); else radar.pause();
 };
 const welcome = () => {
@@ -72,7 +74,7 @@ const follow = async () => { if (!S.here || Date.now() - S.here.at < 15 * MIN) r
 const wanted = () => location.hash.replace(/^#\/?/, '');
 const go = id => { if (wanted() !== id) location.hash = '/' + id; else route(); };
 const route = () => {
-  tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab;
+  tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab; bar();
   for (const [id] of TABS) $('#' + id).hidden = id !== tab;
   scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'year') year.show(busy); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
 };

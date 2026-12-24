@@ -68,7 +68,7 @@ const fill = async () => {
   frames.forEach((f, i) => { map.removeLayer('f' + i); map.removeSource('f' + i); });
   frames = list; made = Date.now(); cur = Math.max(0, list.findIndex(f => f.now));
   list.forEach((f, i) => { map.addSource('f' + i, { type: 'raster', tiles: [f.url], tileSize: 256, maxzoom: zoom }); map.addLayer({ id: 'f' + i, type: 'raster', source: 'f' + i, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0 } } }, 'warn'); });
-  const range = $('#time'); range.max = list.length - 1; $('#ends').innerHTML = `<span>${clock(list[0].at, v.tz)}</span><i style="left:${((cur / (list.length - 1)) * 100).toFixed(1)}%">Now</i><span>${list.at(-1).now ? '' : clock(list.at(-1).at, v.tz)}</span>`;
+  const range = $('#time'), now = ((cur / (list.length - 1)) * 100).toFixed(1); range.max = list.length - 1; $('#ends').innerHTML = `<span>${clock(list[0].at, v.tz)}</span><i style="left:${now}%;transform:translateX(-${now}%)">Now</i><span>${list.at(-1).now ? '' : clock(list.at(-1).at, v.tz)}</span>`;
   $('#credit').innerHTML = `${credit} Map: <a href="https://openfreemap.org/">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.`;
   show(cur);
 };
