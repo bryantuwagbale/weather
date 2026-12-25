@@ -25,3 +25,7 @@ Before each push, so that phones pick up the change:
     node tools/stamp.mjs
 
 It writes the list of files and a new version into `sw.js`. Commit that file with the change.
+
+## Show
+
+End every change with the `change-summary` skill: one picture that fits a phone screen, before and now, in the same layout every time, and no more than a few lines of text under it.
