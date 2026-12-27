@@ -105,7 +105,7 @@ addEventListener('online', () => refresh(true));
 setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
 let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
 
-dye(colors()); glide.start($('nav'), TABS, go); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+dye(colors()); glide.start($('nav'), TABS, go, on => { if (on) back.pause(); else if (tab !== 'radar') back.play(); }); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
 busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 export { $$ };
