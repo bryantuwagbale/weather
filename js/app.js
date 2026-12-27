@@ -8,6 +8,7 @@ import { banner, details } from './alerts.js';
 import { CASUAL, outfit } from './clothes.js';
 import { dye } from './wear.js';
 import { colors, inRobes } from './robes.js';
+import * as glide from './glide.js';
 import { back } from './backdrop.js';
 import { airOf } from './air.js';
 import * as today from './today.js';
@@ -19,7 +20,6 @@ const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['
 const MIN = 6e4;
 let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = '';
 
-const nav = () => { $('nav').innerHTML = TABS.map(([id, name, pic]) => `<a href="#/${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id === tab ? pic + '-fill' : pic, 24)}${name}</a>`).join(''); };
 const bar = () => {
   const p = place(), old = model && Date.now() - model.got > 40 * MIN;
   $('#bar').innerHTML = p ? `<button data-go="places"><b>${esc(p.name)}</b>${p.id === 'here' ? icon('navigation-arrow-fill', 14, 'My location') : icon('caret-down', 15)}</button><span class="brief" aria-hidden="true">${brief}</span><span class="note ${failed ? 'long' : ''}" role="status">${failed && model ? `${failed} From ${clock(model.got, model.tz)}.` : old ? `From ${clock(model.got, model.tz)}` : ''}</span><button data-refresh aria-label="Refresh" class="${busy ? 'busy' : ''}">${icon('arrow-clockwise', 22)}</button>` : '';
@@ -75,8 +75,10 @@ const follow = async () => { if (!S.here || Date.now() - S.here.at < 15 * MIN) r
 const wanted = () => location.hash.replace(/^#\/?/, '');
 const go = id => { if (wanted() !== id) location.hash = '/' + id; else route(); };
 const route = () => {
-  tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; nav(); document.documentElement.dataset.tab = tab; bar();
+  const was = TABS.findIndex(([id]) => id === tab), first = !document.documentElement.dataset.tab;
+  tab = TABS.some(([id]) => id === wanted()) ? wanted() : 'today'; glide.show(tab); document.documentElement.dataset.tab = tab; bar();
   for (const [id] of TABS) $('#' + id).hidden = id !== tab;
+  if (!first) glide.enter($('#' + tab), Math.sign(TABS.findIndex(([id]) => id === tab) - was));
   scrollTo(0, 0); if (tab === 'places') places.render(); if (tab === 'year') year.show(busy); if (tab === 'radar') { draw(); back.pause(); } else { radar.pause(); back.play(); } back.measure();
 };
 
@@ -103,7 +105,7 @@ addEventListener('online', () => refresh(true));
 setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
 let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
 
-dye(colors()); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+dye(colors()); glide.start($('nav'), TABS, go); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
 busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 export { $$ };
