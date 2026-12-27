@@ -6,7 +6,8 @@ import { icon } from './icons.js';
 import { close } from './sheet.js';
 import { banner, details } from './alerts.js';
 import { CASUAL, outfit } from './clothes.js';
-import { COLORS, dye } from './wear.js';
+import { dye } from './wear.js';
+import { colors, inRobes } from './robes.js';
 import { back } from './backdrop.js';
 import { airOf } from './air.js';
 import * as today from './today.js';
@@ -27,7 +28,7 @@ const bar = () => {
 };
 const hint = () => {   // iPhone and iPad only: other browsers offer to install by themselves
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('#hint').innerHTML = ios && S.hint && model && !document.documentElement.classList.contains('app') ? `<p>Keep it as an app: tap ${icon('export', 20, 'Share')} then <b>Add to Home Screen</b>.</p><button data-hint aria-label="Close">${icon('x', 20)}</button>` : '';
+  $('#hint').innerHTML = ios && !inRobes && S.hint && model && !document.documentElement.classList.contains('app') ? `<p>Keep it as an app: tap ${icon('export', 20, 'Share')} then <b>Add to Home Screen</b>.</p><button data-hint aria-label="Close">${icon('x', 20)}</button>` : '';
 };
 const alerts = v => $$('.alerts').forEach(box => { box.innerHTML = v ? banner(v) : ''; });
 const draw = () => {
@@ -102,7 +103,7 @@ addEventListener('online', () => refresh(true));
 setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
 let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
 
-dye(COLORS); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+dye(colors()); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
 busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 export { $$ };
