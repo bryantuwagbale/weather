@@ -42,6 +42,8 @@ Before each push, so that phones pick up the change:
 
 `js/wear.js` draws the clothes as simple shapes. Their colors are in `COLORS`. The pictures in `sky/` are worked out ahead of time: `tools/sky/cloud.c` marches light through clouds.
 
+`js/robes.js` is for [robes](https://github.com/bryantuwagbale/robes), a wardrobe app that shows this one inside itself. robes also calls `load` in `js/api.js` and reads the saved place and forecast (`weather.1`, `weather.1.fc.*`), so keep those names and the shape of an hour.
+
 ## Credits
 
 - [MapLibre GL JS](https://maplibre.org/) 5.24.0, BSD 3-Clause, in `vendor/`
