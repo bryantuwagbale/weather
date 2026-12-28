@@ -4,7 +4,7 @@ import { drawn } from './wear.js';
 
 // THE LOOKS from cold to warm. Number i holds while it feels colder than TO[i] (°F). A look is its name, the rest in words, the color of its coat or shorts, and its garments, the lowest layer first.
 export const TO = [32, 44, 54, 62, 70, 78, 92, 999];
-const looks = list => list.map(([name, rest, tone, ...wear], level) => ({ name, rest, level, tone, wear }));
+const looks = (list, work = false) => list.map(([name, rest, tone, ...wear], level) => ({ name, rest, level, tone, wear, work }));
 export const CASUAL = looks([
   ['Heavy coat', 'scarf, hat, gloves', 'freezing', 'jeansLow', 'gloves', 'sweaterIn', 'coat', 'scarf', 'hat'],
   ['Warm coat', 'sweater, pants', 'cold', 'jeansLow', 'sweaterIn', 'coat'],
@@ -24,7 +24,7 @@ const OFFICE = looks([
   ['Polo only', 'chinos, no jacket', '', 'chinos', 'shoes', 'polo'],
   ['Polo only', 'light chinos', '', 'sand', 'shoes', 'polo'],
   ['Polo only', 'thin polo, chinos', '', 'sand', 'shoes', 'polo'],
-]);
+], true);
 
 export const isWorkday = h => S.work.on && S.work.days.includes(h.wd) && h.key >= S.work.from;
 export const lookAt = (h, feels = h.feels) => (isWorkday(h) ? OFFICE : CASUAL)[TO.findIndex(to => Math.round(feels) + S.bias < to)];
