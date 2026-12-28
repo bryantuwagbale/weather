@@ -1,8 +1,9 @@
 // THE FORECAST: hour by hour, then 10 days. 4 buttons change both at once. A tap on a day opens it.
-import { $, $$, HOUR, clamp, clock, dateText, deg, hourText, lower, mix, rainText, snowText, wind, windUnit, weekday } from './core.js';
+import { $, $$, HOUR, clamp, clock, dateText, deg, esc, hourText, lower, mix, rainText, snowText, wind, windUnit, weekday } from './core.js';
 import { glyph, isWet, skyAt } from './sky.js';
 import { umbrellaFor } from './view.js';
-import { isWorkday, lookAt, outfit } from './clothes.js';
+import { isWorkday, lookAt } from './clothes.js';
+import { mine, worn } from './robes.js';
 import { roomFor } from './wear.js';
 
 export const HW = 56, LONG = 36;   // px of an hour, and how many hours the strip shows
@@ -61,7 +62,7 @@ const curve = (hours, tz) => {
 const fact = (name, value) => (value == null ? '' : `<div><dt>${name}</dt><dd>${value}</dd></div>`);
 const opened = d => {
   const { all, i } = d, am = all.find(h => h.h === 8), pm = all.find(h => h.h === 16), wet = h => all.some(x => x.h >= h.h - 1 && x.h <= h.h + 3 && umbrellaFor({ ...x, wet: isWet(x), sky: skyAt(x) }, lookAt(h))), parts = [[am, '8 AM'], [pm, '4 PM']].filter(([h]) => h && (i || h.at + HOUR > v.now)), room = roomFor(parts.map(([h]) => lookAt(h)));
-  return `<div class="more"><p class="note">${weekday(d.at + 432e5, v.tz, 'long')}, ${dateText(d.at + 432e5, v.tz)}${isWorkday(d) ? ', work clothes' : ''}</p><div class="fits">${parts.map(([h, name]) => `<figure>${outfit(lookAt(h), 100, wet(h), room)}<figcaption><b>${name}</b> ${deg(h.t)}<br>${lookAt(h).name}<br><small>${lower(lookAt(h).rest)}</small></figcaption></figure>`).join('')}</div>${all.length > 12 ? curve(all, v.tz) : ''}
+  return `<div class="more"><p class="note">${weekday(d.at + 432e5, v.tz, 'long')}, ${dateText(d.at + 432e5, v.tz)}${isWorkday(d) ? ', work clothes' : ''}</p><div class="fits">${parts.map(([h, name]) => `<figure>${worn(lookAt(h), 100, wet(h), room)}<figcaption><b>${name}</b> ${deg(h.t)}<br>${esc(mine(lookAt(h))?.name ?? lookAt(h).name)}<br><small>${esc(mine(lookAt(h))?.rest ?? lower(lookAt(h).rest))}</small></figcaption></figure>`).join('')}</div>${all.length > 12 ? curve(all, v.tz) : ''}
     <dl>${fact('Rain', d.rain == null ? null : rainText(d.rain))}${fact('Snow', d.snow > 0.1 ? snowText(d.snow) : null)}${fact('Wind', d.wind == null ? null : `${wind(d.wind)} ${windUnit()}`)}${fact('Sunscreen', d.uv == null ? null : Math.round(d.uv) >= 3 ? 'Yes, midday' : 'No need')}${fact('Sunrise', d.rise && clock(d.rise, v.tz))}${fact('Sunset', d.set && clock(d.set, v.tz))}</dl></div>`;
 };
 

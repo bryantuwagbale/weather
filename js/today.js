@@ -1,7 +1,8 @@
 // TODAY. How warm it is, what comes, what to wear, with the real sky behind it. Then the forecast, and a list of answers in plain words. A tap on an hour or an outfit takes the whole screen there.
 import { $, $$, S, clamp, clock, deg, degGap, esc, hourText, lower, rainText, said, weekday } from './core.js';
 import { wordOf } from './sky.js';
-import { TO, isWorkday, lookAt, outfit, tune } from './clothes.js';
+import { TO, isWorkday, lookAt, tune } from './clothes.js';
+import { mine, worn } from './robes.js';
 import { roomFor } from './wear.js';
 import { rainSoon, umbrellaFor, wardrobe } from './view.js';
 import { HW, LONG, bend, forecast, mark, turnTo } from './forecast.js';
@@ -16,11 +17,11 @@ const dayOf = h => (h.key === v.today.key ? '' : weekday(h.at, v.tz) + ' ');
 
 // THE HEAD: big and short, for now or for the hour that was tapped.
 const head = () => {
-  const h = hour(at), look = at ? lookAt(h) : v.look, wet = at ? umbrellaFor(h, look) : v.umbrella;
+  const h = hour(at), look = at ? lookAt(h) : v.look, own = mine(look), wet = at ? umbrellaFor(h, look) : v.umbrella;
   return `<div class="say">${at ? `<p class="then"><button data-at="0">${icon('caret-left', 15)}Now</button><b>${dayOf(h)}${hourText(h.at, v.tz)}</b></p>` : ''}
     <p class="temp">${deg(h.t)}</p><h1>${at ? wordOf(h.sky, h.day) : esc(v.head)}</h1>
     <p class="sub"><span>Feels like ${deg(h.feels)}</span>${at ? (h.pop >= 10 ? `<span>${h.pop}% chance of ${h.sky.falls === 'Snow' ? 'snow' : 'rain'}</span>` : '') : `<span>High ${deg(Math.max(v.today.hi, v.cur.t))}, low ${deg(Math.min(v.today.lo, v.cur.t))}</span>`}</p>
-    <p class="wear"><b>${look.name}</b> with ${lower(look.rest)}${wet ? ', umbrella' : ''}</p>${at || !outside(v) ? '' : `<p class="plainly">${outside(v)}</p>`}</div><div class="worn">${outfit(look, 246, wet)}</div>`;
+    <p class="wear">${own ? `<b>${esc(own.name)}</b>, ${esc(own.rest)}` : `<b>${look.name}</b> with ${lower(look.rest)}`}${wet ? ', umbrella' : ''}</p>${at || !outside(v) ? '' : `<p class="plainly">${outside(v)}</p>`}</div><div class="worn">${worn(look, 246, wet)}</div>`;
 };
 export const select = (i, seconds = 1.3) => {
   const same = i === at && seconds; at = i; if (!same) { const box = $('#head'); box.innerHTML = head(); box.classList.remove('new'); if (seconds) { void box.offsetWidth; box.classList.add('new'); } back.set(airAt(v, i), seconds); }
@@ -29,8 +30,8 @@ export const select = (i, seconds = 1.3) => {
 
 // WHAT TO WEAR through the day
 const closet = () => {
-  const list = wardrobe(v), b = Math.abs(S.bias), now = v.look.level, room = roomFor(list.map(x => x.look));
-  const row = list.length > 1 ? `<div class="looks" style="--n:${list.length}">${list.map(({ i, look, wet }) => { const h = hour(i); return `<button data-at="${i}" aria-pressed="${i === at}"><span class="when">${i ? dayOf(h) + hourText(h.at, v.tz) : 'Now'}</span>${outfit(look, 114, wet, room)}<b>${look.name}</b><small>${deg(h.t)}</small></button>`; }).join('')}</div>` : '';
+  const key = x => mine(x.look)?.key ?? x.look.name, list = wardrobe(v).filter((x, i, all) => !i || key(x) !== key(all[i - 1])), b = Math.abs(S.bias), now = v.look.level, room = roomFor(list.map(x => x.look));
+  const row = list.length > 1 ? `<div class="looks" style="--n:${list.length}">${list.map(({ i, look, wet }) => { const h = hour(i); return `<button data-at="${i}" aria-pressed="${i === at}"><span class="when">${i ? dayOf(h) + hourText(h.at, v.tz) : 'Now'}</span>${worn(look, 114, wet, room)}<b>${mine(look)?.kind ?? look.name}</b><small>${deg(h.t)}</small></button>`; }).join('')}</div>` : '';
   const note = [list.length > 1 ? '' : 'The same clothes work for the next 24 hours.', isWorkday(v.cur) && 'Work clothes today.', b && `You dress ${degGap(b)} ${S.bias < 0 ? 'warmer' : 'cooler'} than most. <button class="link" data-tune="0">Reset</button>`].filter(Boolean).join(' ');
   return `<section class="card closet"><h2>What to wear</h2>${row}${note ? `<p class="note">${note}</p>` : ''}<div class="pair"><button data-tune="1" ${now === 0 ? 'disabled' : ''}>I'm cold</button><button data-tune="-1" ${now === TO.length - 1 ? 'disabled' : ''}>I'm warm</button></div></section>`;
 };

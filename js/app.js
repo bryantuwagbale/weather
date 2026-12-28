@@ -5,9 +5,9 @@ import { view } from './view.js';
 import { icon } from './icons.js';
 import { close } from './sheet.js';
 import { banner, details } from './alerts.js';
-import { CASUAL, outfit } from './clothes.js';
-import { dye } from './wear.js';
-import { colors, inRobes } from './robes.js';
+import { CASUAL } from './clothes.js';
+import { COLORS, dye } from './wear.js';
+import { inRobes, worn } from './robes.js';
 import * as glide from './glide.js';
 import { back } from './backdrop.js';
 import { airOf } from './air.js';
@@ -18,7 +18,7 @@ import * as places from './places.js';
 
 const TABS = [['today', 'Today', 't-shirt'], ['radar', 'Radar', 'broadcast'], ['year', 'Year', 'calendar-dots'], ['places', 'Places', 'map-pin']];
 const MIN = 6e4;
-let model = null, busy = false, failed = '', tab = 'today', turn = 0, brief = '';
+let model = null, busy = false, began = 0, tries = 0, failed = '', tab = 'today', turn = 0, brief = '';
 
 const bar = () => {
   const p = place(), old = model && Date.now() - model.got > 40 * MIN;
@@ -39,16 +39,18 @@ const draw = () => {
 };
 const welcome = () => {
   document.documentElement.classList.add('first'); back.set(airOf({ kind: 'partly', elev: 34, cloud: 46, wind: 9, dir: 260 }), 0);
-  $('#today').innerHTML = `<div class="empty first"><div class="hello" aria-hidden="true">${[[1, false], [5, true], [6, false]].map(([n, wet]) => outfit(CASUAL[n], 158, wet)).join('')}</div><h1>The weather, and what to wear in it</h1><p><button class="main" data-locate>${icon('navigation-arrow-fill', 20)}Use my location</button></p><p id="where" class="note" role="status"></p>${places.field()}</div>`;
+  $('#today').innerHTML = `<div class="empty first"><div class="hello" aria-hidden="true">${[[2, false], [4, true], [6, false]].map(([n, wet]) => worn(CASUAL[n], 158, wet)).join('')}</div><h1>The weather, and what to wear in it</h1><p><button class="main" data-locate>${icon('navigation-arrow-fill', 20)}Use my location</button></p><p id="where" class="note" role="status"></p>${places.field()}</div>`;
 };
 
 // NEW WEATHER. The saved one is on screen at once, the new one takes its place.
+const asking = () => busy && Date.now() - began < MIN;   // after a minute it hangs: iOS may have put the app to sleep in the middle of it
+const blank = p => !model || !view(model, p);           // nothing to show: no forecast, or one from days ago
 const refresh = async (force = false) => {
-  const p = place(); if (!p || (busy && !force) || (!force && model && Date.now() - model.got < 10 * MIN)) return;
-  const mine = ++turn; busy = true; failed = ''; bar();
-  try { const m = await load(p, quick => { if (mine === turn && !model) { model = quick; draw(); } }); if (mine !== turn) return; model = m; keep(p.id, m); failed = ''; }
+  const p = place(); if (!p || (asking() && !force) || (!force && model && Date.now() - model.got < 10 * MIN)) return;
+  const mine = ++turn; busy = true; began = Date.now(); failed = ''; if (blank(p)) draw(); else bar();
+  try { const m = await load(p, quick => { if (mine === turn && blank(p)) { model = quick; keep(p.id, quick); draw(); } }); if (mine !== turn) return; model = m; keep(p.id, m); failed = ''; tries = 0; }
   catch (e) { if (mine !== turn) return; failed = navigator.onLine === false ? 'Offline.' : /limit/i.test(e.message) ? 'The weather service is busy.' : 'No answer from the weather service.'; console.warn('weather', e); }
-  finally { if (mine === turn) { busy = false; draw(); } }
+  finally { if (mine === turn) { busy = false; draw(); if (failed && blank(p) && tries < 4) setTimeout(() => { if (mine === turn && !document.hidden) refresh(); }, 4000 * 2 ** tries++); } }
 };
 // Alerts are looked up far more often than the forecast, and do not wait for it.
 const watch = async () => {
@@ -88,7 +90,7 @@ addEventListener('click', e => {
   const b = e.target.closest('button, a'); if (!b) { if (e.target.id === 'sheet') close(); return; } const d = b.dataset;
   if ('close' in d) close();
   if (d.go) go(d.go);
-  if ('refresh' in d) { refresh(true); places.refresh(); }
+  if ('refresh' in d && !asking()) { refresh(true); places.refresh(); }   // a second tap must not start the wait over
   if ('retry' in d) { $('#radar').innerHTML = ''; draw(); }
   if ('locate' in d) find();
   if ('hint' in d) { S.hint = false; save(); hint(); }
@@ -105,7 +107,7 @@ addEventListener('online', () => refresh(true));
 setInterval(() => { if (!document.hidden) { refresh(); watch(); } }, MIN);
 let width = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - width) > 40) { width = innerWidth; draw(); } });
 
-dye(colors()); glide.start($('nav'), TABS, go, on => { if (on) back.pause(); else if (tab !== 'radar') back.play(); }); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
+dye(COLORS); glide.start($('nav'), TABS, go, on => { if (on) back.pause(); else if (tab !== 'radar') back.play(); }); year.wire($('#year')); back.start(); S.sel ??= place()?.id ?? null; model = S.sel ? cached(S.sel) : null;
 busy = !!place() && !model; route(); draw(); busy = false; refresh(!model); watch(); follow();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 export { $$ };
